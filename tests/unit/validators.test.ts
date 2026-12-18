@@ -177,7 +177,7 @@ describe('Inclusion (oneOf)', () => {
   test('It should work with empty arrays (edge case)', () => {
     const validator = validators.oneOf([]);
 
-    // @ts-ignore
+    // @ts-expect-error
     expect(validator('anything')).toBe('Value must be one of: ');
   });
 

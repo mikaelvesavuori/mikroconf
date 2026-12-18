@@ -47,7 +47,7 @@ describe('Numbers (float)', () => {
   test('It should parse valid float strings', () => {
     expect(parsers.float('3.14')).toBe(3.14);
     expect(parsers.float('0.0')).toBe(0);
-    // biome-ignore lint/suspicious/noApproximativeNumericConstant: <explanation>
+    // biome-ignore lint/suspicious/noApproximativeNumericConstant: E-based test fixture, approximating e is the point of the test
     expect(parsers.float('-2.718')).toBe(-2.718);
     expect(parsers.float('  42.0  ')).toBe(42);
   });

@@ -13,18 +13,82 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Compile
         run: npx tsc
 
       - name: Test
         run: npm test
+
+  # The mikro conformance twin: the mikroconf bundle runs under both node
+  # and the mikro runtime and the transcripts must match byte-for-byte.
+  # mikro is a private repo, so this job needs a fine-grained PAT with
+  # contents:read on mikaelvesavuori/mikro saved as the MIKRO_TOKEN secret.
+  # Without it the job skips loudly (with a warning) instead of failing.
+  mikro:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preflight (is MIKRO_TOKEN configured?)
+        id: preflight
+        env:
+          MIKRO_TOKEN: ${{ secrets.MIKRO_TOKEN }}
+        run: |
+          if [ -z "$MIKRO_TOKEN" ]; then
+            echo "token=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "token=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Secrets cannot be used in `if:` — that is what the preflight step
+      # output is for.
+
+      - name: Checkout mikroconf
+        if: steps.preflight.outputs.token == 'true'
+        uses: actions/checkout@v7
+        with:
+          path: mikroconf
+
+      - name: Checkout mikro
+        if: steps.preflight.outputs.token == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: mikaelvesavuori/mikro
+          token: ${{ secrets.MIKRO_TOKEN }}
+          path: mikro
+
+      - name: Build mikro
+        if: steps.preflight.outputs.token == 'true'
+        run: make -C mikro
+
+      - name: Setup Node.js
+        if: steps.preflight.outputs.token == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Install dependencies
+        if: steps.preflight.outputs.token == 'true'
+        working-directory: mikroconf
+        run: npm ci
+
+      - name: Mikro conformance twin
+        if: steps.preflight.outputs.token == 'true'
+        working-directory: mikroconf
+        env:
+          MIKRO_BIN: ${{ github.workspace }}/mikro/build/mikro
+        run: npm run test:mikro -- --coverage
+
+      - name: Mikro twin skipped
+        if: steps.preflight.outputs.token != 'true'
+        run: |
+          echo "::warning::MIKRO_TOKEN secret not set — skipped the mikro conformance twin."
+          echo "Create a fine-grained PAT with contents:read on mikaelvesavuori/mikro to enable it."

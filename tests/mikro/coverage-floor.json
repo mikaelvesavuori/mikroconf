@@ -1,0 +1,22 @@
+{
+  "src/MikroConf.ts": {
+    "lines": 100,
+    "branches": 98.82,
+    "functions": 100
+  },
+  "src/parsers.ts": {
+    "lines": 100,
+    "branches": 91.66,
+    "functions": 100
+  },
+  "src/validators.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  },
+  "src/errors/index.ts": {
+    "lines": 100,
+    "branches": 100,
+    "functions": 100
+  }
+}

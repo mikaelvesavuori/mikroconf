@@ -239,6 +239,37 @@ console.log(serverPort, dbUrl, authEnabled);
 3. Config file (JSON)
 4. Default values (lowest priority)
 
+## Mikro compatibility
+
+MikroConf also ships an engine-differentiated conformance gate: the
+critical paths below are bundled and executed under **both node and the
+[mikro](https://github.com/mikaelvesavuori/mikro) runtime**, with the
+transcripts byte-diffed (node is the oracle):
+
+```bash
+npm run test:mikro
+```
+
+It covers the full precedence chain (defaults ← file ← config ← CLI), the
+parsers and validators batteries, the `ValidationError` shape, the
+CLI-failure recovery paths, `setValue` merge semantics, and — via
+seed/corrupt/empty phases across processes — true cold loads from disk
+(a seeded config file read back by a cold process, then the same path
+planted with garbage and with zero bytes, where the defaults must hold).
+Mikro is a private sibling repository, so set `MIKRO_BIN` if the binary is
+not at `../mikro/build/mikro` or `../mikrojs/build/mikro`; CI runs this
+job too (or skips it with a warning if `MIKRO_TOKEN` is not configured).
+
+The rows are census-driven, not vibes-driven: `npm run test:mikro --
+--coverage` measures which `src/*.ts` lines and branches the rows reach
+and gates them against `tests/mikro/coverage-floor.json` — raising-only,
+refreshed deliberately with `--coverage --update-floor`, never lowered to
+make a red green. As pinned, every reachable branch in the package is
+exercised; the floor sits below 100 only on branch points that are
+unreachable through the public API (two post-regex NaN guards and one
+non-Error throw fallback, named in `tests/mikro/twin.mjs`). CI enforces
+the floor too.
+
 ## License
 
 MIT. See the `LICENSE` file.

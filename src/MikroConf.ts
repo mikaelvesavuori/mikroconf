@@ -1,8 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
-
+import { ValidationError } from './errors/index.js';
 import type { ConfigOption, MikroConfOptions, ValidatorConfig } from './interfaces/index.js';
 
-import { ValidationError } from './errors/index.js';
+/**
+ * @description Keys that must never be read from or written to when merging
+ * untrusted objects or resolving dot-notation paths. Assigning `__proto__`
+ * (or walking through `constructor.prototype`) would pollute `Object.prototype`
+ * for the entire process.
+ */
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+const isPlainObject = (value: unknown): value is Record<string, any> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * @description MikroConf is a simple but powerful configuration manager
@@ -57,21 +66,19 @@ export class MikroConf {
   private deepMerge<T extends Record<string, any>>(target: T, source: Record<string, any>): T {
     const result: Record<string, any> = { ...target };
 
-    for (const key in source) {
-      if (source[key] === undefined) continue;
+    // Own keys only — an inherited enumerable key on the source must not merge.
+    for (const key of Object.keys(source)) {
+      if (UNSAFE_KEYS.has(key)) continue;
 
-      if (
-        source[key] !== null &&
-        typeof source[key] === 'object' &&
-        !Array.isArray(source[key]) &&
-        key in target &&
-        target[key] !== null &&
-        typeof target[key] === 'object' &&
-        !Array.isArray(target[key])
-      ) {
+      const sourceValue = source[key];
+      if (sourceValue === undefined) continue;
+
+      if (isPlainObject(sourceValue) && isPlainObject(result[key])) {
         // If both properties are objects, recursively merge them
-        result[key] = this.deepMerge(target[key] as Record<string, any>, source[key]);
-      } else if (source[key] !== undefined) result[key] = source[key];
+        result[key] = this.deepMerge(result[key], sourceValue);
+      } else {
+        result[key] = sourceValue;
+      }
     }
 
     return result as T;
@@ -82,13 +89,18 @@ export class MikroConf {
    */
   private setValueAtPath(obj: Record<string, any>, path: string, value: any): void {
     const parts = path.split('.');
+    for (const part of parts) {
+      if (UNSAFE_KEYS.has(part))
+        throw new ValidationError(`Refusing to set unsafe path segment "${part}" in "${path}"`);
+    }
+
     let current = obj;
 
     for (let i = 0; i < parts.length - 1; i++) {
       const part = parts[i];
 
-      if (!(part in current) || current[part] === null) current[part] = {};
-      else if (typeof current[part] !== 'object') current[part] = {};
+      // Replace missing/non-object intermediates (config trees only hold own, plain keys)
+      if (current[part] === null || typeof current[part] !== 'object') current[part] = {};
 
       current = current[part];
     }
@@ -105,6 +117,7 @@ export class MikroConf {
     let current = obj;
 
     for (const part of parts) {
+      if (UNSAFE_KEYS.has(part)) return undefined;
       if (current === undefined || current === null) return undefined;
 
       current = current[part];

@@ -2,14 +2,11 @@ import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-
+import { ValidationError } from '../../src/errors/index.js';
 import type { ConfigOption, ValidatorConfig } from '../../src/interfaces/index.js';
-
 import { MikroConf } from '../../src/MikroConf.js';
 import { parsers } from '../../src/parsers.js';
 import { validators } from '../../src/validators.js';
-
-import { ValidationError } from '../../src/errors/index.js';
 
 function createTempFile(content: string): string {
   const tempDir = mkdtempSync(path.join(os.tmpdir(), 'config-test-'));
